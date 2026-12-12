@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CAR Mapa — veja o imóvel rural no mapa</title>
+  <meta name="description" content="Digite o número do CAR (Cadastro Ambiental Rural) e veja o polígono do imóvel no mapa.">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca"><span class="logo" aria-hidden="true">🌱</span> CAR Mapa</div>
+    <form id="form" class="busca" autocomplete="off" novalidate>
+      <label for="car" class="sr-only">Número do CAR</label>
+      <input id="car" name="car" type="text" inputmode="text" spellcheck="false"
+             autocapitalize="characters"
+             placeholder="MG-3112109-7709.AEC9.A53A.4BDB.815A.2621.3362.9991"
+             aria-describedby="dica">
+      <button id="buscar" type="submit">Buscar</button>
+    </form>
+    <p id="dica" class="dica" role="status" aria-live="polite"></p>
+  </header>
+
+  <div id="aviso-cold" class="aviso" hidden>
+    ⏳ O servidor gratuito “dorme” quando fica parado: a <strong>primeira consulta pode levar de 30 a 60 segundos</strong>. As seguintes são rápidas.
+  </div>
+
+  <main class="principal">
+    <div id="mapa" aria-label="Mapa"></div>
+
+    <aside id="painel" class="painel" aria-live="polite">
+      <section id="estado" class="estado" hidden></section>
+
+      <section id="resultado" hidden>
+        <h2>Imóvel rural</h2>
+        <p id="r-codigo" class="codigo"></p>
+        <dl class="dados">
+          <div><dt>Área</dt><dd id="r-area"></dd></div>
+          <div><dt>Município</dt><dd id="r-municipio"></dd></div>
+          <div><dt>UF</dt><dd id="r-uf"></dd></div>
+          <div><dt>Status</dt><dd id="r-status"></dd></div>
+          <div><dt>Tipo</dt><dd id="r-tipo"></dd></div>
+          <div class="largo"><dt>Condição</dt><dd id="r-condicao"></dd></div>
+          <div class="largo"><dt>Centroide</dt><dd id="r-centroide"></dd></div>
+        </dl>
+        <div class="acoes">
+          <button type="button" id="b-geojson">⬇ GeoJSON</button>
+          <button type="button" id="b-kml">⬇ KML</button>
+          <button type="button" id="b-copiar">📋 Copiar coordenadas</button>
+          <a id="b-gmaps" class="botao" target="_blank" rel="noopener noreferrer">🗺 Google Maps</a>
+        </div>
+        <p id="r-fonte" class="fonte"></p>
+      </section>
+
+      <section id="historico-box" hidden>
+        <h3>Últimas consultas</h3>
+        <ul id="historico" class="historico"></ul>
+        <button type="button" id="limpar" class="link">Limpar histórico</button>
+      </section>
+
+      <p class="creditos">
+        Dados: SICAR, via base pública de Tristan Grupp (source.coop, CC-BY-4.0), atualizada até 31/12/2025.
+        Imagens: Esri World Imagery · Ruas: © colaboradores do OpenStreetMap.
+        Ferramenta informativa — não substitui a consulta oficial no SICAR.
+      </p>
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

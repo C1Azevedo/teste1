@@ -1,4 +1,9 @@
 .env
+.venv/
+venv/
 __pycache__/
 .pytest_cache/
+*.pyc
+# dados baixados/gerados (índice de ~240 MB, cache, parquet)
 data/
+*.parquet

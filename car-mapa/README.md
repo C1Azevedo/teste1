@@ -1,74 +1,94 @@
 # CAR Mapa
 
-Digite um número de CAR (`UF-códigoIBGE-hash`) e veja o polígono do imóvel num mapa.
+Digite o número de um **CAR** (Cadastro Ambiental Rural, formato `UF-códigoIBGE-hash`) e veja o
+polígono do imóvel num mapa (satélite ou ruas), com área, município, status, tipo e condição.
+Baixe o contorno em **GeoJSON** ou **KML**, copie as coordenadas do centroide ou abra no Google Maps.
 
-Estado atual: **Etapa 2 (backend)**. O frontend (Leaflet) vem na Etapa 3.
+## Arquitetura
 
-## Fontes de dados
+```
+ Navegador ──► GitHub Pages (frontend/, HTML+JS+Leaflet, estático)
+                    │  GET /api/car/{codigo}   (CORS: só a origem do Pages)
+                    ▼
+              Render (backend/FastAPI, plano gratuito)
+                    ├─ 1ª fonte: WFS do SICAR (geoserver.car.gov.br)   ← camada ainda não validada
+                    └─ fallback: GeoParquet público (source.coop) via índice local
+```
 
-| Ordem | Fonte | Situação |
-|---|---|---|
-| 1ª (primária) | WFS do SICAR (`geoserver.car.gov.br`) | **Camada e campos ainda não validados**: o servidor recusou conexões vindas de nuvem. Configure `WFS_CAMADA` após rodar um `GetCapabilities` de uma rede no Brasil. |
-| 2ª (fallback) | GeoParquet público `AREA_IMOVEL` no source.coop (CC-BY-4.0) | Validado. Dados até 31/12/2025. |
-
-Se o WFS falhar (timeout, bloqueio, camada errada), a API cai automaticamente no Parquet e
-pausa o WFS por 60 s (`WFS_PAUSA_APOS_FALHA`).
+- **Frontend** (`frontend/`): sem build. A URL da API fica só em `frontend/config.js`.
+- **Backend** (`app/`): valida/normaliza o CAR, consulta as fontes, deduplica, faz cache e devolve
+  GeoJSON + centroide + bbox.
+- **Fonte de dados:** o WFS do SICAR recusou conexões de nuvem nos testes, então a camada e os campos
+  dele **não foram validados** (`WFS_CAMADA` é um palpite configurável). Na prática tudo sai do
+  GeoParquet `brazil-car-area-imovel` (Tristan Grupp, source.coop, **CC-BY-4.0**), com dados **até 31/12/2025**.
+  CARs mais novos retornam "não encontrado".
 
 ### Formato do CAR
-Aceita o hash com ou sem pontos, em qualquer caixa. Internamente é normalizado para
-o hash sem pontos (como a base guarda):
+Aceita o hash com ou sem pontos, em qualquer caixa; internamente vira o hash sem pontos (como a base guarda):
 
 ```
 MG-3112109-7709.AEC9.A53A.4BDB.815A.2621.3362.9991   (entrada)
 MG-3112109-7709AEC9A53A4BDB815A262133629991          (canônico)
 ```
 
-`cod_imovel` **não é único** na base. A deduplicação prioriza: não cancelado → atualização
-mais recente → ativo → maior área.
+`cod_imovel` não é único na base. A deduplicação prioriza: não cancelado → atualização mais recente
+→ ativo → maior área.
 
-## Executar localmente
+## Rodar localmente
 
 ```bash
 cd car-mapa
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env
+python scripts/build_index.py        # uma vez: baixa ~170 MB e gera data/index.parquet (~240 MB)
+uvicorn app.main:app --port 8000     # API em http://127.0.0.1:8000
 ```
 
-Gere o índice local uma vez (baixa ~170 MB do source.coop; alguns minutos):
+Em outro terminal, sirva o frontend (a origem `http://127.0.0.1:5500` já é permitida por padrão no CORS):
 
 ```bash
-python scripts/build_index.py
+cd car-mapa/frontend
+python -m http.server 5500
 ```
 
-Suba a API:
+Abra `http://127.0.0.1:5500`. Em `localhost`/`127.0.0.1` o frontend usa automaticamente `API_URL_LOCAL`
+(`http://127.0.0.1:8000`); em qualquer outro endereço usa `API_URL_PRODUCAO`.
 
-```bash
-uvicorn app.main:app --reload
-```
+Testes do backend: `python -m pytest -q`
 
-Teste:
+## Deploy
 
-```bash
-curl "http://127.0.0.1:8000/api/car/MG-3112109-7709.AEC9.A53A.4BDB.815A.2621.3362.9991"
-```
+Ordem recomendada: **backend (Render) → config.js → frontend (Pages) → CORS**.
+
+### 1. Backend no Render
+1. Crie uma conta em <https://render.com> e conecte seu GitHub.
+2. **New → Blueprint** (ou *Web Service*) e escolha o repositório do CAR Mapa. O `render.yaml` define:
+   - build: `pip install -r requirements.txt && python scripts/build_index.py` (baixa ~170 MB e gera o
+     índice; leva alguns minutos e roda só no build);
+   - start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`;
+   - health check: `/health`.
+3. Preencha a variável **`ALLOWED_ORIGINS`** com a origem do Pages, ex.: `https://c1azevedo.github.io`
+   (sem barra no final e **sem** `/car-mapa`). Várias origens: separe por vírgula.
+4. Anote a URL do serviço, ex.: `https://car-mapa-api.onrender.com`. Teste: `<URL>/health` → `{"status":"ok"}`.
+
+> Plano gratuito: o serviço "dorme" após ~15 min parado; a primeira consulta depois disso leva ~30–60 s.
+> O frontend avisa o usuário. O plano gratuito tem 512 MB de RAM — se faltar memória, use um plano maior.
+
+### 2. URL da API no frontend
+Edite `frontend/config.js` e troque `API_URL_PRODUCAO` (hoje `https://SEU-BACKEND.onrender.com`) pela URL do Render.
+
+### 3. Frontend no GitHub Pages
+O workflow `.github/workflows/pages.yml` publica a pasta `frontend/` a cada push na branch `main`.
+Em **Settings → Pages → Source**, escolha **GitHub Actions**. Link final: `https://<usuario>.github.io/<repositorio>/`.
+
+### CORS
+O backend só aceita chamadas do navegador vindas das origens em `ALLOWED_ORIGINS`. Erro de CORS no
+console do navegador = a origem do Pages não está na lista (confira ortografia, `https://`, sem barra final).
 
 ## API
 
-`GET /api/car/{codigo}` devolve:
-
-```json
-{
-  "codigo": "MG-3112109-7709AEC9A53A4BDB815A262133629991",
-  "fonte": "parquet",
-  "cache": false,
-  "centroide": {"lat": -20.5421, "lon": -41.8940},
-  "bbox": [min_lon, min_lat, max_lon, max_lat],
-  "feature": {"type": "Feature", "geometry": {...}, "properties": {
-    "area_ha": 43.746, "municipio": "Caparao", "uf": "MG", "status": "Pendente",
-    "tipo": "Imóvel rural", "condicao": "...", "modulos_fiscais": 1.8227, "...": "..."}}
-}
-```
+`GET /api/car/{codigo}` → `{codigo, fonte, cache, centroide{lat,lon}, bbox[minLon,minLat,maxLon,maxLat], feature}`
 
 | Código | Situação |
 |---|---|
@@ -77,20 +97,12 @@ curl "http://127.0.0.1:8000/api/car/MG-3112109-7709.AEC9.A53A.4BDB.815A.2621.336
 | 502 | fonte de dados indisponível (ou índice ausente) |
 | 504 | timeout da fonte |
 
-`GET /api/saude` → `{"status": "ok"}`.
+`GET /health` → `{"status": "ok"}`
 
-## Testes
+## Configuração (variáveis de ambiente)
+Veja `.env.example`. Não há credenciais no código; as fontes são públicas.
 
-```bash
-python -m pytest -q
-```
-
-Cobrem a validação do CAR, o endpoint (fontes simuladas, sem rede) e a fonte Parquet
-(duplicatas, centroide, bbox) com um arquivo minúsculo gerado nos testes.
-
-## Configuração
-Tudo por variáveis de ambiente (`.env.example`). Não há credenciais no código.
-
-## Créditos
-Geometrias: base `brazil-car-area-imovel` de Tristan Grupp (source.coop), derivada do SICAR,
-licença CC-BY-4.0.
+## Créditos e aviso
+Geometrias: base `brazil-car-area-imovel` de Tristan Grupp (source.coop), derivada do SICAR, CC-BY-4.0.
+Imagens: Esri World Imagery. Ruas: © colaboradores do OpenStreetMap.
+Ferramenta informativa: **não substitui a consulta oficial no SICAR**.

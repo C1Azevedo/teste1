@@ -83,3 +83,14 @@ def test_504_em_timeout(client, monkeypatch):
     monkeypatch.setattr(servico.fonte_parquet, "buscar", _falha(FonteTimeout("lento")))
     r = client.get(f"/api/car/{CAR}")
     assert r.status_code == 504 and r.json()["erro"] == "timeout"
+
+
+def test_health(client):
+    assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_cors_origem_permitida_e_negada(client):
+    ok = client.get("/health", headers={"Origin": "http://localhost:5500"})
+    assert ok.headers.get("access-control-allow-origin") == "http://localhost:5500"
+    ruim = client.get("/health", headers={"Origin": "https://malicioso.example"})
+    assert "access-control-allow-origin" not in ruim.headers

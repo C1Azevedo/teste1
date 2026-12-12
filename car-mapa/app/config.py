@@ -39,3 +39,15 @@ INDICE_PATH = Path(os.getenv("INDICE_PATH", RAIZ / "data" / "index.parquet"))
 CACHE_DIR = Path(os.getenv("CACHE_DIR", RAIZ / "data" / "cache"))
 CACHE_TTL = float(os.getenv("CACHE_TTL", str(7 * 24 * 3600)))  # segundos
 CACHE_MEM_MAX = int(os.getenv("CACHE_MEM_MAX", "256"))
+
+# --- CORS ------------------------------------------------------------------
+# Origens permitidas, separadas por vírgula. Em produção coloque a do GitHub Pages,
+# ex.: https://seuusuario.github.io  (sem barra no final e sem o caminho do repositório).
+ALLOWED_ORIGINS = [
+    o.strip().rstrip("/")
+    for o in os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost:5500,http://127.0.0.1:5500,http://localhost:8080,http://127.0.0.1:8080",
+    ).split(",")
+    if o.strip()
+]

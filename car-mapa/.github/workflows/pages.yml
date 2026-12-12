@@ -1,0 +1,38 @@
+# Publica a pasta frontend/ no GitHub Pages a cada push na branch main.
+# Requer: Settings > Pages > Source = "GitHub Actions".
+name: Publicar frontend no GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["frontend/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Avisar se a URL da API ainda é o placeholder
+        run: |
+          if grep -q "SEU-BACKEND" frontend/config.js; then
+            echo "::warning file=frontend/config.js::API_URL_PRODUCAO ainda é o placeholder. Troque pela URL do backend no Render."
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend
+      - id: deployment
+        uses: actions/deploy-pages@v4

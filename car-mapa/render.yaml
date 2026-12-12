@@ -1,0 +1,20 @@
+# Blueprint do Render para o backend do CAR Mapa.
+# Se o repositório for só o CAR Mapa, deixe este arquivo na raiz. Se for um monorepo
+# (pasta car-mapa/), mantenha rootDir: car-mapa e use um Blueprint na raiz do repositório.
+services:
+  - type: web
+    name: car-mapa-api
+    runtime: python
+    plan: free
+    # rootDir: car-mapa
+    # O índice (~240 MB) é gerado no build, baixando ~170 MB do source.coop (leva ~3-5 min).
+    buildCommand: pip install -r requirements.txt && python scripts/build_index.py
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: ALLOWED_ORIGINS
+        sync: false        # preencha no painel: https://SEUUSUARIO.github.io
+      - key: WFS_ATIVO
+        value: "true"

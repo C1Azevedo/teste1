@@ -3,19 +3,30 @@
 Rodar:  uvicorn app.main:app --reload
 """
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import servico
+from . import config, servico
 from .car import CarInvalido, normalizar
 from .erros import CarNaoEncontrado, FonteIndisponivel, FonteTimeout
 
 app = FastAPI(title="CAR Mapa", version="0.1.0")
+
+# CORS: só as origens configuradas (ALLOWED_ORIGINS) podem chamar a API pelo navegador
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=config.ALLOWED_ORIGINS,
+    allow_methods=["GET"],
+    allow_headers=["*"],
+    max_age=3600,
+)
 
 
 def _erro(status: int, codigo: str, mensagem: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"erro": codigo, "mensagem": mensagem})
 
 
+@app.get("/health")
 @app.get("/api/saude")
 def saude():
     return {"status": "ok"}
